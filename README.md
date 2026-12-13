@@ -6,8 +6,8 @@ lifecycle: code -> build -> pipeline -> deploy -> runtime monitoring.
 ## Stack
 | Need | Choice |
 |---|---|
-| App | Flask + PostgreSQL |
-| CI | GitHub Actions |
+| App | Flask + SQLite (default) or PostgreSQL (opt-in overlay) |
+| CI | GitHub Actions and GitLab CI |
 | SAST | Semgrep |
 | Dependencies + image | Trivy |
 | Secrets | Gitleaks |
@@ -16,6 +16,20 @@ lifecycle: code -> build -> pipeline -> deploy -> runtime monitoring.
 | Orchestration | Kubernetes (kind + Calico) |
 | Admission | Kyverno |
 | Observability | Prometheus + Grafana + Loki |
+
+## Quickstart (local demo)
+
+Demo accounts are **off by default**. To create `alice`/`bob`/`admin1` with the documented demo
+passwords, opt in explicitly:
+
+```bash
+cd app
+SEED_DEMO_USERS=1 docker compose up --build
+```
+
+The API listens on `127.0.0.1:5000`. Without `SEED_DEMO_USERS=1`, the app starts with an empty
+database; register your own account through the dashboard. Never enable demo seeding on a shared or
+public host.
 
 ## Repository layout
 - `app/` application code and Dockerfile

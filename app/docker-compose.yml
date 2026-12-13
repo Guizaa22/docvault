@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:5000:5000"          # localhost only, not exposed to the network
     environment:
-      SEED_DEMO_USERS: "1"             # LOCAL DEMO ONLY: creates alice/bob/admin1; never set in production
+      SEED_DEMO_USERS: "${SEED_DEMO_USERS:-0}"   # opt-in only: set to 1 to create alice/bob/admin1 for local demos
     volumes:
       - docvault-data:/app/data        # database and keys: the only writable path
     # --- hardening: same controls Kubernetes will enforce later ---

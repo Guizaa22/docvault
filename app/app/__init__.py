@@ -53,7 +53,19 @@ def create_app(test_config=None):
 
     @app.get("/api/health")
     def health():
+        # Cheap liveness check: the process can answer HTTP. It deliberately does
+        # not touch the database, so a DB outage does not cause a restart loop.
         return jsonify(status="ok")
+
+    @app.get("/api/ready")
+    def ready():
+        # Readiness check: the app can actually serve requests, including DB access.
+        from .db import get_db
+        try:
+            get_db().execute("SELECT 1").fetchone()
+        except Exception:
+            return jsonify(status="unavailable"), 503
+        return jsonify(status="ready")
 
     @app.get("/api/public-key")
     def public_key():
