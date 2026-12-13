@@ -31,6 +31,26 @@ The API listens on `127.0.0.1:5000`. Without `SEED_DEMO_USERS=1`, the app starts
 database; register your own account through the dashboard. Never enable demo seeding on a shared or
 public host.
 
+## Security telemetry (local demo)
+
+Each request gets an `X-Request-ID` and emits a JSON line on stdout; security audit events emit a
+second JSON line with the same id. Prometheus counters are exposed at `/metrics` (unauthenticated;
+restrict it at the network layer in any shared environment). Alert rules live in
+`observability/alerts.yml`.
+
+To replay an access-control probe and see the detection:
+
+```bash
+cd app
+SEED_DEMO_USERS=1 docker compose up --build -d
+cd ..
+scripts/demo_attack.sh
+```
+
+The script logs in as the two demo users, has `alice` request `bob`'s document, then prints the
+response request ids, the matching JSON log lines and the `docvault_idor_probes_total` counter before
+and after.
+
 ## Repository layout
 - `app/` application code and Dockerfile
 - `k8s/` deployment manifests (RBAC, NetworkPolicy, Kyverno policies)

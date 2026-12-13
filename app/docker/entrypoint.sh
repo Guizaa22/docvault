@@ -3,6 +3,18 @@ set -e
 
 DATA=/app/data
 export DATABASE="${DATABASE:-$DATA/app.db}"
+
+# prometheus_client multiprocess mode: both gunicorn workers write here and
+# /metrics aggregates them. Must be empty at boot; only allow a path under /tmp
+# so a mistyped variable can never delete a real directory.
+PROM_DIR="${PROMETHEUS_MULTIPROC_DIR:-/tmp/docvault-prometheus}"
+case "$PROM_DIR" in
+  /tmp/*) ;;
+  *) echo ">> PROMETHEUS_MULTIPROC_DIR must be under /tmp (got: $PROM_DIR)" >&2; exit 1 ;;
+esac
+rm -rf "$PROM_DIR"
+mkdir -p "$PROM_DIR"
+export PROMETHEUS_MULTIPROC_DIR="$PROM_DIR"
 export SIGNING_KEY_PATH="${SIGNING_KEY_PATH:-$DATA/keys/signing_key.pem}"
 export SIGNING_PUBKEY_PATH="${SIGNING_PUBKEY_PATH:-$DATA/keys/signing_pub.pem}"
 export JWT_EC_PRIVATE_KEY_PATH="${JWT_EC_PRIVATE_KEY_PATH:-$DATA/keys/jwt_ec_key.pem}"

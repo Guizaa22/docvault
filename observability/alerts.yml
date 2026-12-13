@@ -1,0 +1,54 @@
+# Prometheus alert rules for DocVault security telemetry.
+# These are examples: tune thresholds for real traffic and wire them to Alertmanager.
+groups:
+  - name: docvault-security
+    rules:
+      - alert: DocVaultIdorProbeSpike
+        expr: increase(docvault_idor_probes_total[5m]) > 3
+        for: 0m
+        labels:
+          severity: warning
+          service: docvault
+        annotations:
+          summary: "Document access-control probing detected"
+          description: "More than 3 requests in 5 minutes hit a document that exists but is not accessible to the caller."
+
+      - alert: DocVaultLoginFailureSpike
+        expr: increase(docvault_login_failures_total[5m]) > 20
+        for: 1m
+        labels:
+          severity: warning
+          service: docvault
+        annotations:
+          summary: "Failed-login spike"
+          description: "More than 20 failed logins in 5 minutes; possible password guessing."
+
+      - alert: DocVaultBruteforceLockouts
+        expr: increase(docvault_lockouts_total[15m]) > 3
+        for: 0m
+        labels:
+          severity: warning
+          service: docvault
+        annotations:
+          summary: "Repeated temporary account lockouts"
+          description: "Several accounts were locked for brute-force protection in the last 15 minutes."
+
+      - alert: DocVaultAdminDenied
+        expr: increase(docvault_admin_denied_total[5m]) > 5
+        for: 0m
+        labels:
+          severity: warning
+          service: docvault
+        annotations:
+          summary: "Repeated admin authorization failures"
+          description: "A non-admin user repeatedly tried to reach admin-only endpoints."
+
+      - alert: DocVaultDatabaseErrors
+        expr: increase(docvault_db_errors_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          service: docvault
+        annotations:
+          summary: "Database errors"
+          description: "The application recorded one or more failed database operations."

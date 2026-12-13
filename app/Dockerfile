@@ -42,6 +42,7 @@ COPY app ./app
 COPY run.py ./
 COPY scripts/init_db.py scripts/seed.py scripts/gen_keys.py ./scripts/
 COPY --chmod=0555 docker/entrypoint.sh ./docker/entrypoint.sh
+COPY --chmod=0444 docker/gunicorn.conf.py ./docker/gunicorn.conf.py
 
 # The only writable place: runtime data (database, keys). Mount a volume here.
 RUN mkdir /app/data && chown 10001:10001 /app/data && chmod 0700 /app/data
@@ -54,5 +55,6 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health', timeout=2)"]
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
-# --worker-tmp-dir /dev/shm lets gunicorn run with a read-only root filesystem.
-CMD ["gunicorn", "--workers", "2", "--bind", "0.0.0.0:5000", "--worker-tmp-dir", "/dev/shm", "--access-logfile", "-", "run:app"]
+# The config sets 2 workers, binds :5000, writes JSON access logs to stdout and uses /dev/shm
+# so gunicorn works with a read-only root filesystem.
+CMD ["gunicorn", "--config", "/app/docker/gunicorn.conf.py", "run:app"]

@@ -16,9 +16,14 @@ class _DB:
         self.pg = pg
 
     def execute(self, sql, params=()):
-        if self.pg:
-            sql = sql.replace("?", "%s")
-        return self._conn.execute(sql, params)
+        try:
+            if self.pg:
+                sql = sql.replace("?", "%s")
+            return self._conn.execute(sql, params)
+        except Exception:
+            from .metrics import record_db_error
+            record_db_error()
+            raise
 
     def executescript(self, sql):
         return self._conn.executescript(sql)
@@ -35,14 +40,19 @@ class _DB:
 
 def _connect():
     url = current_app.config.get("DATABASE_URL")
-    if url:
-        import psycopg
-        from psycopg.rows import dict_row
-        return _DB(psycopg.connect(url, row_factory=dict_row), pg=True)
-    conn = sqlite3.connect(current_app.config["DATABASE"])
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return _DB(conn, pg=False)
+    try:
+        if url:
+            import psycopg
+            from psycopg.rows import dict_row
+            return _DB(psycopg.connect(url, row_factory=dict_row), pg=True)
+        conn = sqlite3.connect(current_app.config["DATABASE"])
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return _DB(conn, pg=False)
+    except Exception:
+        from .metrics import record_db_error
+        record_db_error()
+        raise
 
 
 def get_db():

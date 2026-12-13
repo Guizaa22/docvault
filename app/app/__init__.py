@@ -1,17 +1,22 @@
 import os
+import time
 import uuid
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify
+from flask import Flask, Response, g, jsonify, request
 
 from .limiter import limiter
-from .middleware import ServerHeaderMiddleware
+from .logging_config import configure_logging
+from .metrics import metrics_payload, observe_request
+from .middleware import RequestIdMiddleware, ServerHeaderMiddleware
+from .request_context import request_id_var
 from .secrets import get_secret
 
 
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__)
+    configure_logging(app)
     root = os.path.abspath(os.path.join(app.root_path, os.pardir))
 
     app.config["JWT_SECRET"] = get_secret("jwt_secret", "JWT_SECRET")
@@ -67,6 +72,11 @@ def create_app(test_config=None):
             return jsonify(status="unavailable"), 503
         return jsonify(status="ready")
 
+    @app.get("/metrics")
+    def metrics():
+        payload, content_type = metrics_payload()
+        return Response(payload, headers={"Content-Type": content_type})
+
     @app.get("/api/public-key")
     def public_key():
         from .signing import public_key_pem
@@ -106,6 +116,31 @@ def create_app(test_config=None):
         app.logger.error("unhandled error id=%s", error_id, exc_info=original)
         return jsonify(error="Internal server error", error_id=error_id), 500
 
+    @app.before_request
+    def start_request_context():
+        g.request_id = request_id_var.get()
+        g.request_started = time.perf_counter()
+
+    @app.after_request
+    def log_request(response):
+        route = request.url_rule.rule if request.url_rule is not None else "unmatched"
+        duration = time.perf_counter() - getattr(g, "request_started", time.perf_counter())
+        user = getattr(g, "user", None)
+        app.logger.info(
+            "request",
+            extra={
+                "method": request.method,
+                "path": request.path,          # no query string, no body
+                "status": response.status_code,
+                "duration_ms": round(duration * 1000, 3),
+                "user_id": user["id"] if user is not None else None,
+                "remote_addr": request.remote_addr,
+            },
+        )
+        observe_request(request.method, route, response.status_code, duration)
+        response.headers["X-Request-ID"] = getattr(g, "request_id", "-")
+        return response
+
     @app.after_request
     def set_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -123,4 +158,6 @@ def create_app(test_config=None):
     if os.environ.get("TRUST_PROXY") == "1":
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+    # Outermost: assign the request id before Flask and expose it to gunicorn's access log.
+    app.wsgi_app = RequestIdMiddleware(app.wsgi_app)
     return app
