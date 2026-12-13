@@ -1,0 +1,30 @@
+DocVault Phase 3 environment check (NOT EXECUTED: no cluster available)
+DocVault Phase 3 environment check
+date: 2026-12-13T23:20:46Z
+
+$ command -v kind
+not found
+
+$ kind version
+zsh:1: command not found: kind
+
+$ kubectl version --client
+Client Version: v1.35.2
+Kustomize Version: v5.7.1
+
+$ kubectl cluster-info
+E1214 00:20:46.302918  356693 memcache.go:265] "Unhandled Error" err="couldn't get current server API group list: Get \"https://0.0.0.0:42569/api?timeout=32s\": dial tcp 0.0.0.0:42569: connect: connection refused"
+E1214 00:20:46.303130  356693 memcache.go:265] "Unhandled Error" err="couldn't get current server API group list: Get \"https://0.0.0.0:42569/api?timeout=32s\": dial tcp 0.0.0.0:42569: connect: connection refused"
+E1214 00:20:46.304397  356693 memcache.go:265] "Unhandled Error" err="couldn't get current server API group list: Get \"https://0.0.0.0:42569/api?timeout=32s\": dial tcp 0.0.0.0:42569: connect: connection refused"
+E1214 00:20:46.304545  356693 memcache.go:265] "Unhandled Error" err="couldn't get current server API group list: Get \"https://0.0.0.0:42569/api?timeout=32s\": dial tcp 0.0.0.0:42569: connect: connection refused"
+E1214 00:20:46.306297  356693 memcache.go:265] "Unhandled Error" err="couldn't get current server API group list: Get \"https://0.0.0.0:42569/api?timeout=32s\": dial tcp 0.0.0.0:42569: connect: connection refused"
+
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.
+The connection to the server 0.0.0.0:42569 was refused - did you specify the right host or port?
+
+$ kubectl config get-contexts
+CURRENT   NAME       CLUSTER    AUTHINFO         NAMESPACE
+*         k3d-p2dp   k3d-p2dp   admin@k3d-p2dp   
+
+$ docker version --format '{{.Server.Version}}'
+29.1.3
