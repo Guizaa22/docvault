@@ -21,7 +21,6 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 default:
-  tags: [docvault-local]
   interruptible: true
   timeout: 20m
 
