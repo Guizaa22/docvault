@@ -2,7 +2,7 @@
 
 # Base image pinned by digest: the tag can move, the digest cannot. Update it through a reviewed pull request
 # (Dependabot opens them), never by editing the tag alone.
-ARG PYTHON_IMAGE=python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+ARG PYTHON_IMAGE=python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # ---------- Stage 1: builder (has pip and the dependency install; never shipped) ----------
 FROM ${PYTHON_IMAGE} AS builder
@@ -15,6 +15,10 @@ RUN pip install -r requirements.txt
 
 # ---------- Stage 2: runtime (only what is needed to run) ----------
 FROM ${PYTHON_IMAGE} AS runtime
+# Install Debian security updates newer than the pinned base image (found by the CI image scan).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.title="docvault-api" \
       org.opencontainers.image.description="DocVault document storage and sharing API" \
       org.opencontainers.image.source="https://github.com/Guizaa22/docvault"
