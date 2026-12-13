@@ -1,0 +1,121 @@
+# Security pipeline for DocVault on GitLab CI (same controls as .github/workflows/ci.yml).
+# Every security job is BLOCKING: a failed job fails the pipeline, and with
+# "Pipelines must succeed" enabled the merge request cannot be merged.
+# Policy and rationale: docs/blocking-policy.md
+#
+# Runs on our OWN runner (tag: docvault-local), not GitLab's shared runners.
+# Image references are pinned with ci/pin-images.sh (tag@sha256:digest), and the
+# `pinned-images` job fails if one is not.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"            # "Run pipeline" button
+
+stages: [test, scan, gate]
+
+variables:
+  SEMGREP_VERSION: "1.185.0"
+  TRIVY_IMAGE: "aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c"             # known-good after the March 2026 Trivy supply-chain incident
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+default:
+  tags: [docvault-local]
+  interruptible: true
+  timeout: 20m
+
+# ---------------------------------------------------------------- functional tests
+tests:
+  stage: test
+  image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+  script:
+    - cd app
+    - pip install -q -r requirements-dev.txt
+    - python scripts/gen_keys.py keys            # throw-away keys for the test run only
+    - python -m pytest -q
+
+# ---------------------------------------------------------------- 1. SAST
+sast-semgrep:
+  stage: scan
+  needs: []
+  image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+  script:
+    - pip install -q "semgrep==${SEMGREP_VERSION}"
+    - >
+      semgrep scan
+      --config .semgrep/docvault.yml --config p/flask --config p/owasp-top-ten
+      --severity ERROR --severity WARNING
+      --error --metrics=off --exclude tests --exclude scripts
+      app
+
+# ---------------------------------------------------------------- 2. secrets (full git history)
+secrets-gitleaks:
+  stage: scan
+  needs: []
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"                                # whole history: a secret removed later is still leaked
+  script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR" || true
+    - gitleaks git . --redact --verbose --exit-code 1 --no-banner
+
+# ---------------------------------------------------------------- 3. dependencies
+deps-trivy-fs:
+  stage: scan
+  needs: []
+  image:
+    name: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+    entrypoint: [""]
+  script:
+    - >
+      trivy fs app --scanners vuln,secret --skip-files app/requirements-dev.txt
+      --severity CRITICAL,HIGH --ignore-unfixed --ignorefile .trivyignore --exit-code 1
+
+# ---------------------------------------------------------------- 4. IaC: Dockerfile + Kubernetes manifests
+iac-trivy-config:
+  stage: scan
+  needs: []
+  image:
+    name: aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+    entrypoint: [""]
+  script:
+    - trivy config . --severity CRITICAL,HIGH --ignorefile .trivyignore --exit-code 1
+
+# ---------------------------------------------------------------- 5. container image
+image-trivy:
+  stage: scan
+  needs: []
+  image: docker:29-cli@sha256:7033d6e9290fd5ef08d3844decb87257ec87670a62865d5be57f8fa10bbb3a08
+  # Uses the host Docker daemon through the socket mounted by our runner (see docs/gitlab-ci.md for the risk).
+  script:
+    - docker build -t "docvault-api:ci-${CI_COMMIT_SHORT_SHA}" app/
+    - >
+      docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+      -v "$CI_PROJECT_DIR/.trivyignore:/.trivyignore:ro" "$TRIVY_IMAGE"
+      image --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed
+      --ignorefile /.trivyignore --exit-code 1 "docvault-api:ci-${CI_COMMIT_SHORT_SHA}"
+  after_script:
+    - docker rmi -f "docvault-api:ci-${CI_COMMIT_SHORT_SHA}" >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------- 6. pipeline supply chain
+pinned-images:
+  stage: scan
+  needs: []
+  image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+  script:
+    # Tags can be moved to point at another image (how trivy-action was hijacked in March 2026).
+    - |
+      bad=$(grep -nE '^\s*(image|name|TRIVY_IMAGE):\s*\S' .gitlab-ci.yml | grep -vE '@sha256:[0-9a-f]{64}' || true)
+      if [ -n "$bad" ]; then echo "Images not pinned by digest:"; echo "$bad"; exit 1; fi
+      echo "All CI images are pinned by digest."
+
+# ---------------------------------------------------------------- single required result
+security-gate:
+  stage: gate
+  needs: [tests, sast-semgrep, secrets-gitleaks, deps-trivy-fs, iac-trivy-config, image-trivy, pinned-images]
+  image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+  script:
+    - echo "Every test and security job succeeded. Security gate passed."
