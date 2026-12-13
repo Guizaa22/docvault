@@ -91,11 +91,16 @@ image-trivy:
   # Uses the host Docker daemon through the socket mounted by our runner (see docs/gitlab-ci.md for the risk).
   script:
     - docker build -t "docvault-api:ci-${CI_COMMIT_SHORT_SHA}" app/
-    - >
-      docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
-      -v "$CI_PROJECT_DIR/.trivyignore:/.trivyignore:ro" "$TRIVY_IMAGE"
-      image --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed
-      --ignorefile /.trivyignore --exit-code 1 "docvault-api:ci-${CI_COMMIT_SHORT_SHA}"
+    # The Docker daemon runs on the HOST, so a "-v $CI_PROJECT_DIR/..." bind mount would point at a host
+    # path that does not exist. Instead: create the Trivy container, copy the ignore file into it, run it.
+    - |
+      cid=$(docker create -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+        image --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed \
+        --ignorefile /.trivyignore --exit-code 1 "docvault-api:ci-${CI_COMMIT_SHORT_SHA}")
+      docker cp .trivyignore "$cid:/.trivyignore"
+      rc=0; docker start -a "$cid" || rc=$?
+      docker rm -f "$cid" >/dev/null
+      exit $rc
   after_script:
     - docker rmi -f "docvault-api:ci-${CI_COMMIT_SHORT_SHA}" >/dev/null 2>&1 || true
 
