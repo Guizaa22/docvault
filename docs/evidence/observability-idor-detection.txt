@@ -1,0 +1,41 @@
+>> Logging in as the two seeded demo users (alice, bob)
+>> Uploading a document as bob
+   document id: 2
+>> Alice requests bob's document 5 times (expected: 404 each time)
+   status=404 request_id=38083bc0cb274f33b0a261ab294a9baf
+   status=404 request_id=a3948f651fe94c27bfcc88027a8529ed
+   status=404 request_id=f73e28f973534d16be9046126fb45ebe
+   status=404 request_id=ec5fa7d5a56645e7b5778e3d0ac8bbca
+   status=404 request_id=1a94ff72bc4149fc8b75c204ae7fbb10
+
+>> Correlation ids from the responses
+   38083bc0cb274f33b0a261ab294a9baf
+   a3948f651fe94c27bfcc88027a8529ed
+   f73e28f973534d16be9046126fb45ebe
+   ec5fa7d5a56645e7b5778e3d0ac8bbca
+   1a94ff72bc4149fc8b75c204ae7fbb10
+
+>> Matching JSON log lines
+   --- request_id=38083bc0cb274f33b0a261ab294a9baf ---
+{"timestamp":"2026-12-14T09:20:40.731226Z","level":"info","logger":"app","message":"security_event","request_id":"38083bc0cb274f33b0a261ab294a9baf","event":"idor_attempt:document:2","user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"2026-12-14T09:20:40.731358Z","level":"info","logger":"app","message":"request","request_id":"38083bc0cb274f33b0a261ab294a9baf","method":"GET","path":"/api/documents/2/download","status":404,"duration_ms":2.526,"user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"[14/Dec/2026:09:20:40 +0000]","level":"info","logger":"gunicorn.access","request_id":"38083bc0cb274f33b0a261ab294a9baf","remote_addr":"172.27.0.1","method":"GET","path":"/api/documents/2/download","status":"404","duration_ms":"0.003110"}
+   --- request_id=a3948f651fe94c27bfcc88027a8529ed ---
+{"timestamp":"2026-12-14T09:20:40.741480Z","level":"info","logger":"app","message":"security_event","request_id":"a3948f651fe94c27bfcc88027a8529ed","event":"idor_attempt:document:2","user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"2026-12-14T09:20:40.741612Z","level":"info","logger":"app","message":"request","request_id":"a3948f651fe94c27bfcc88027a8529ed","method":"GET","path":"/api/documents/2/download","status":404,"duration_ms":2.375,"user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"[14/Dec/2026:09:20:40 +0000]","level":"info","logger":"gunicorn.access","request_id":"a3948f651fe94c27bfcc88027a8529ed","remote_addr":"172.27.0.1","method":"GET","path":"/api/documents/2/download","status":"404","duration_ms":"0.002993"}
+   --- request_id=f73e28f973534d16be9046126fb45ebe ---
+{"timestamp":"2026-12-14T09:20:40.752378Z","level":"info","logger":"app","message":"security_event","request_id":"f73e28f973534d16be9046126fb45ebe","event":"idor_attempt:document:2","user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"2026-12-14T09:20:40.752499Z","level":"info","logger":"app","message":"request","request_id":"f73e28f973534d16be9046126fb45ebe","method":"GET","path":"/api/documents/2/download","status":404,"duration_ms":2.149,"user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"[14/Dec/2026:09:20:40 +0000]","level":"info","logger":"gunicorn.access","request_id":"f73e28f973534d16be9046126fb45ebe","remote_addr":"172.27.0.1","method":"GET","path":"/api/documents/2/download","status":"404","duration_ms":"0.002656"}
+   --- request_id=ec5fa7d5a56645e7b5778e3d0ac8bbca ---
+{"timestamp":"2026-12-14T09:20:40.763901Z","level":"info","logger":"app","message":"security_event","request_id":"ec5fa7d5a56645e7b5778e3d0ac8bbca","event":"idor_attempt:document:2","user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"2026-12-14T09:20:40.764262Z","level":"info","logger":"app","message":"request","request_id":"ec5fa7d5a56645e7b5778e3d0ac8bbca","method":"GET","path":"/api/documents/2/download","status":404,"duration_ms":3.819,"user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"[14/Dec/2026:09:20:40 +0000]","level":"info","logger":"gunicorn.access","request_id":"ec5fa7d5a56645e7b5778e3d0ac8bbca","remote_addr":"172.27.0.1","method":"GET","path":"/api/documents/2/download","status":"404","duration_ms":"0.004794"}
+   --- request_id=1a94ff72bc4149fc8b75c204ae7fbb10 ---
+{"timestamp":"2026-12-14T09:20:40.774820Z","level":"info","logger":"app","message":"security_event","request_id":"1a94ff72bc4149fc8b75c204ae7fbb10","event":"idor_attempt:document:2","user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"2026-12-14T09:20:40.775015Z","level":"info","logger":"app","message":"request","request_id":"1a94ff72bc4149fc8b75c204ae7fbb10","method":"GET","path":"/api/documents/2/download","status":404,"duration_ms":2.637,"user_id":1,"remote_addr":"172.27.0.1"}
+{"timestamp":"[14/Dec/2026:09:20:40 +0000]","level":"info","logger":"gunicorn.access","request_id":"1a94ff72bc4149fc8b75c204ae7fbb10","remote_addr":"172.27.0.1","method":"GET","path":"/api/documents/2/download","status":"404","duration_ms":"0.003367"}
+
+>> docvault_idor_probes_total before=5 after=10
+   OK: the IDOR probes were counted.
